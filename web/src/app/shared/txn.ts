@@ -47,7 +47,7 @@ export class TxnItem {
 @Component({
   selector: 'app-txn-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Sheet, MoneyInput, Seg, Icon],
+  imports: [Sheet, MoneyInput, Seg, Icon, Ico],
   template: `
   <app-sheet [title]="editing() ? 'Sửa giao dịch' : 'Thêm giao dịch'" (closed)="ui.closeTxn()">
     <form class="col" (submit)="$event.preventDefault(); save(false)" novalidate>
@@ -66,24 +66,31 @@ export class TxnItem {
       @if (type() !== 'transfer') {
         <div class="field">
           <label>Danh mục <span class="faint">(không bắt buộc)</span></label>
-          <div class="chips">
-            @for (c of catChips(); track c.id) { <button type="button" class="chip" [class.on]="categoryId() === c.id" (click)="categoryId.set(categoryId() === c.id ? undefined : c.id); catTouched = true"><app-icon [name]="c.icon" [size]="14" /> {{ c.name }}</button> }
-          </div>
-          <select class="select sm" aria-label="Chọn danh mục khác" [value]="categoryId() ?? ''" (change)="categoryId.set($any($event.target).value || undefined); catTouched = true">
-            <option value="">{{ categoryId() ? 'Bỏ chọn' : 'Tất cả danh mục…' }}</option>
-            @for (c of allCats(); track c.id) { <option [value]="c.id">{{ c.label }}</option> }
-          </select>
+          <button type="button" class="cat-trigger" [attr.aria-expanded]="catOpen()" (click)="catOpen.set(!catOpen())">
+            @if (selectedCat(); as s) { <app-ico [name]="s.icon" [color]="s.color" size="sm" /><span class="grow">{{ s.name }}</span> }
+            @else { <app-ico name="dots" size="sm" /><span class="grow muted">Chọn danh mục</span> }
+            <app-icon [name]="catOpen() ? 'chevU' : 'chevD'" [size]="16" />
+          </button>
+          @if (catOpen()) {
+            <div class="cat-grid" role="group" aria-label="Danh mục">
+              @for (c of allCats(); track c.id) {
+                <button type="button" class="cat-tile" [class.on]="categoryId() === c.id" [attr.aria-pressed]="categoryId() === c.id" (click)="pickCat(c.id)">
+                  <app-ico [name]="c.icon" [color]="c.color" /><span class="cat-name">{{ c.name }}</span>
+                </button>
+              }
+            </div>
+          }
         </div>
       }
 
-      <div class="two">
-        <div class="field">
-          <label>{{ type() === 'transfer' ? 'Từ tài khoản' : 'Tài khoản' }}</label>
-          <select [attr.aria-label]="type() === 'transfer' ? 'Từ tài khoản' : 'Tài khoản'" class="select" [class.invalid]="submitted() && !accountId()" [value]="accountId()" (change)="accountId.set($any($event.target).value)">
-            @for (a of store.activeAccounts(); track a.id) { <option [value]="a.id" [selected]="a.id === accountId()">{{ a.name }} · {{ store.compact(store.balance(a.id)) }}</option> }
-          </select>
-        </div>
-        @if (type() === 'transfer') {
+      @if (type() === 'transfer') {
+        <div class="two">
+          <div class="field">
+            <label>Từ tài khoản</label>
+            <select aria-label="Từ tài khoản" class="select" [class.invalid]="submitted() && !accountId()" [value]="accountId()" (change)="accountId.set($any($event.target).value)">
+              @for (a of store.activeAccounts(); track a.id) { <option [value]="a.id" [selected]="a.id === accountId()">{{ a.name }} · {{ store.compact(store.balance(a.id)) }}</option> }
+            </select>
+          </div>
           <div class="field">
             <label>Đến tài khoản</label>
             <select aria-label="Đến tài khoản" class="select" [class.invalid]="submitted() && (!toAccountId() || toAccountId() === accountId())" [value]="toAccountId() ?? ''" (change)="toAccountId.set($any($event.target).value)">
@@ -92,15 +99,20 @@ export class TxnItem {
             </select>
             @if (submitted() && (!toAccountId() || toAccountId() === accountId())) { <span class="err">Chọn tài khoản đích khác tài khoản nguồn</span> }
           </div>
-        } @else {
-          <div class="field"><label>Ngày</label><input aria-label="Ngày" class="input" type="date" [value]="date()" (input)="date.set($any($event.target).value)" [class.invalid]="submitted() && !date()" /></div>
-        }
+        </div>
+      } @else {
+        <div class="field">
+          <label>Tài khoản</label>
+          <select aria-label="Tài khoản" class="select" [class.invalid]="submitted() && !accountId()" [value]="accountId()" (change)="accountId.set($any($event.target).value)">
+            @for (a of store.activeAccounts(); track a.id) { <option [value]="a.id" [selected]="a.id === accountId()">{{ a.name }} · {{ store.compact(store.balance(a.id)) }}</option> }
+          </select>
+        </div>
+      }
+      <div class="two">
+        <div class="field"><label>Ngày</label><input aria-label="Ngày" class="input" type="date" [value]="date()" (input)="date.set($any($event.target).value)" [class.invalid]="submitted() && !date()" /></div>
+        <div class="field"><label>Giờ</label><input aria-label="Giờ" class="input" type="time" [value]="time()" (input)="time.set($any($event.target).value)" /></div>
       </div>
       @if (type() === 'transfer') {
-        <div class="two">
-          <div class="field"><label>Ngày</label><input aria-label="Ngày" class="input" type="date" [value]="date()" (input)="date.set($any($event.target).value)" /></div>
-          <div class="field"><label>Giờ</label><input aria-label="Giờ" class="input" type="time" [value]="time()" (input)="time.set($any($event.target).value)" /></div>
-        </div>
         <p class="xs muted">Chuyển giữa các tài khoản của bạn không được tính là thu nhập hay chi tiêu.</p>
       }
 
@@ -112,11 +124,18 @@ export class TxnItem {
         </div>
       }
       <div class="field"><label>Ghi chú</label><input aria-label="Ghi chú" class="input" [value]="note()" (input)="note.set($any($event.target).value)" placeholder="Thêm ghi chú…" /></div>
+      <div class="field">
+        <label>Hóa đơn / chứng từ</label>
+        @if (attachName()) { <div class="row"><span class="badge"><app-icon name="clip" [size]="12" />{{ attachName() }}</span><button type="button" class="btn ghost sm" (click)="removeFile()">Gỡ</button></div> }
+        @else {
+          <label class="file-pick"><input class="sr-file" aria-label="Hóa đơn / chứng từ" type="file" accept="image/*,application/pdf" (change)="onFile($event)" />
+            <app-icon name="clip" [size]="16" /><span>Đính kèm ảnh hoặc PDF</span><span class="faint xs">tối đa 5 MB</span></label>
+        }
+      </div>
 
-      <button type="button" class="btn ghost sm" style="align-self:flex-start" (click)="more.set(!more())"><app-icon [name]="more() ? 'chevU' : 'chevD'" [size]="16" /> {{ more() ? 'Ẩn chi tiết' : 'Thêm chi tiết (giờ, thẻ, hóa đơn, vị trí)' }}</button>
+      <button type="button" class="btn ghost sm" style="align-self:flex-start" (click)="more.set(!more())"><app-icon [name]="more() ? 'chevU' : 'chevD'" [size]="16" /> {{ more() ? 'Ẩn chi tiết' : 'Thêm chi tiết (thẻ, vị trí)' }}</button>
       @if (more()) {
         <div class="col">
-          @if (type() !== 'transfer') { <div class="field"><label>Giờ</label><input aria-label="Giờ" class="input" type="time" [value]="time()" (input)="time.set($any($event.target).value)" /></div> }
           <div class="field">
             <label>Thẻ (cách nhau bởi dấu phẩy)</label>
             <input aria-label="Thẻ (cách nhau bởi dấu phẩy)" class="input" [value]="tagsText()" (input)="tagsText.set($any($event.target).value)" placeholder="du-lich, cong-viec" />
@@ -124,11 +143,6 @@ export class TxnItem {
           <div class="field">
             <label>Vị trí</label>
             <input aria-label="Vị trí" class="input" [value]="location()" (input)="location.set($any($event.target).value)" placeholder="VD: Quận 1, TP.HCM" />
-          </div>
-          <div class="field">
-            <label>Hóa đơn / chứng từ</label>
-            @if (attachName()) { <div class="row"><span class="badge"><app-icon name="clip" [size]="12" />{{ attachName() }}</span><button type="button" class="btn ghost sm" (click)="removeFile()">Gỡ</button></div> }
-            @else { <input class="input" aria-label="Hóa đơn / chứng từ" type="file" accept="image/*,application/pdf" (change)="onFile($event)" /> }
           </div>
         </div>
       }
@@ -142,6 +156,18 @@ export class TxnItem {
   styles: [`
     .amount { display: flex; flex-direction: column; align-items: center; gap: .5rem; padding: .25rem 0 .5rem; }
     .center-chips { justify-content: center; }
+    .file-pick { position: relative; display: flex; align-items: center; gap: .5rem; height: 46px; padding: 0 1rem; border-radius: var(--r); border: 1.5px dashed var(--border); background: var(--card-2); color: var(--text-2); font-size: .875rem; cursor: pointer; transition: border-color var(--t) var(--ease), color var(--t) var(--ease); }
+    .file-pick:hover, .file-pick:focus-within { border-color: var(--accent); color: var(--text); }
+    .file-pick .faint { margin-left: auto; }
+    .sr-file { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    .cat-trigger { display: flex; align-items: center; gap: .6rem; width: 100%; height: 46px; padding: 0 1rem 0 .6rem; border-radius: var(--r); border: 1.5px solid var(--border); background: var(--card-2); text-align: left; }
+    .cat-trigger:hover { border-color: var(--text-3); }
+    .cat-trigger[aria-expanded='true'] { border-color: var(--accent); }
+    .cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem .4rem; }
+    .cat-tile { display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: .35rem .15rem; border-radius: 16px; border: 1.5px solid transparent; background: none; min-width: 0; font-size: .75rem; color: var(--text-2); transition: border-color var(--t) var(--ease), color var(--t) var(--ease); }
+    .cat-tile:hover { color: var(--text); }
+    .cat-tile.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+    .cat-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .two { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
     .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; width: 100%; margin-top: .25rem; }
     .key { height: 52px; border-radius: 14px; background: var(--card-2); border: 1px solid var(--border); font-size: 1.25rem; font-weight: 500; display: grid; place-items: center; transition: transform 90ms, background 150ms; }
@@ -171,20 +197,17 @@ export class TxnEditor {
   protected existingAtt = signal(this.d.attachments?.[0]);
   protected picked = signal<File | null>(null);
   private removedAtt: string | undefined;
-  protected more = signal(!!(this.d.tags?.length || this.d.attachments?.length || this.d.location));
+  protected more = signal(!!(this.d.tags?.length || this.d.location));
   protected submitted = signal(false);
   protected catTouched = !!this.d.categoryId;
   private acctTouched = !!this.d.accountId;
 
-  protected catChips = computed(() => {
-    const kind = this.type() === 'income' ? 'income' : 'expense';
-    const sug = this.store.suggestCategories(kind, this.merchant(), this.accountId()).slice(0, 6);
-    const sel = this.categoryId(); const ids = sel && !sug.includes(sel) ? [sel, ...sug.slice(0, 5)] : sug;
-    return ids.map(id => this.store.cat(id)!).filter(Boolean);
-  });
+  protected catOpen = signal(false);
+  protected selectedCat = computed(() => this.store.cat(this.categoryId()));
+  pickCat(id: string) { this.categoryId.set(this.categoryId() === id ? undefined : id); this.catTouched = true; this.catOpen.set(false); }
   protected allCats = computed(() => {
     const kind = this.type() === 'income' ? 'income' : 'expense';
-    return this.store.categories().filter(c => c.kind === kind && !c.hidden).map(c => ({ id: c.id, label: c.parentId ? `   ${c.name}` : c.name }));
+    return this.store.categories().filter(c => c.kind === kind && !c.hidden);
   });
   protected merchantList = computed(() => this.store.merchantSuggestions(this.merchant()));
   protected attachName = computed(() => this.picked()?.name ?? this.existingAtt()?.fileName ?? '');
