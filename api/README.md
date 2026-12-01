@@ -5,14 +5,21 @@ REST API for the Lumen personal-finance app. JWT access tokens + rotating refres
 ## Run
 ```bash
 cd Lumen.Api
-dotnet run            # http://localhost:5073  (Development: SQLite file in App_Data/, dev JWT key)
+dotnet run            # http://localhost:5073  (Development: SQL Server local, dev JWT key)
 ```
 - Health: `GET /health` · OpenAPI JSON (Development): `GET /openapi/v1.json`
 - Register with `"seedSample": true` to get demo accounts, transactions, budgets, goals.
 
 ## Database provider
 `appsettings.json` → `Database:Provider` = `Sqlite` | `Postgres` | `SqlServer`, plus `ConnectionStrings:Default`.
-Schema is created with `EnsureCreated` (dev). For Postgres/SQL Server production, generate and apply EF migrations.
+- Default (`appsettings.json`) is SQLite; **Development** (`appsettings.Development.json`) overrides it to SQL Server
+  (`Server=localhost;Database=LumenFinance;Trusted_Connection=True`), so a local SQL Server must be running.
+- To run Development on SQLite instead, set `"Database": { "Provider": "Sqlite" }` and
+  `"ConnectionStrings": { "Default": "Data Source=App_Data/lumen.db" }`.
+- Schema (`Database:AutoCreate`, default true): SQL Server / Postgres apply EF migrations on startup (`MigrateAsync`);
+  SQLite uses `EnsureCreated`.
+- Migrations live in `Data/Migrations` (SQL Server model). Create one with
+  `dotnet tool restore` then `dotnet ef migrations add <Name>`; never edit them by hand.
 
 ## Production settings (environment variables)
 `Jwt__Key` (>= 32 chars, required), `ConnectionStrings__Default`, `Database__Provider`, `Cors__Origins__0`, `Storage__Path`.

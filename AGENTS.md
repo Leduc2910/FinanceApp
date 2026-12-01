@@ -20,7 +20,7 @@
 
 - Cần .NET SDK 10 và Node 22; web dùng npm (`packageManager: npm@11`).
 - Chạy API: `cd api/Lumen.Api && dotnet run` (http://localhost:5073). Chạy web: `cd web && npm start` (http://localhost:4200).
-- Development dùng SQL Server local (`appsettings.Development.json`), không phải SQLite như `api/README.md` ghi. Muốn chạy SQLite, đặt `Database:Provider=Sqlite` và `ConnectionStrings:Default=Data Source=App_Data/lumen.db`.
+- Development dùng SQL Server local (`appsettings.Development.json`), còn `appsettings.json` mặc định là SQLite. Muốn chạy SQLite, đặt `Database:Provider=Sqlite` và `ConnectionStrings:Default=Data Source=App_Data/lumen.db`.
 - Tạo migration: `dotnet tool restore` rồi `dotnet ef migrations add <Tên>` trong `api/Lumen.Api`. Model migration là của SQL Server.
 - Test web: `cd web && npm test` (Vitest).
 
@@ -29,9 +29,5 @@
 - Mọi chữ hiển thị cho người dùng bằng tiếng Việt; code, tên biến, commit bằng tiếng Anh.
 - Số dư luôn tính từ sổ cái, không lưu cột số dư; chuyển khoản không phải thu/chi; xoá là soft delete; mọi bản ghi lọc theo chủ sở hữu (`Services/Ledger.cs`).
 - Prettier: printWidth 100, single quote; số dùng tabular figures.
-
-## Known pitfalls
-
-- `api/README.md` mô tả sai DB Development (nói SQLite + `EnsureCreated`); `Program.cs` chỉ dùng `EnsureCreated` cho SQLite.
 
 <!-- /bmad:context -->
