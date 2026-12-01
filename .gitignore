@@ -1,0 +1,10 @@
+# Skill/agent harness folders (reinstall from skills-lock.json)
+.claude/
+.agents/
+.windsurf/
+.bmad-*
+
+# Dependencies, builds, env
+node_modules/
+.env
+.env.*

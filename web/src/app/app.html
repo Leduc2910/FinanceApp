@@ -1,0 +1,92 @@
+<a class="skip" href="#main">Bỏ qua điều hướng</a>
+@if (auth.authed()) {
+<div class="app" [class.collapsed]="collapsed()">
+  <!-- Desktop / tablet sidebar -->
+  <aside class="sidebar" aria-label="Điều hướng chính">
+    <a class="brand" routerLink="/" aria-label="Lumen — Tổng quan">
+      <span class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-5 4 4 7-8"/></svg></span>
+      <span class="brand-t">Lumen</span>
+    </a>
+    <nav class="nav">
+      @for (n of nav; track n.path) {
+        <a [routerLink]="n.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: n.path === '/' }" [attr.data-tip]="n.label" [attr.aria-label]="n.label">
+          <app-icon [name]="n.icon" [size]="20" /><span class="lbl">{{ n.label }}</span>
+          @if (n.path === '/budgets' && store.urgentUnread()) { <i class="pip" aria-label="Có cảnh báo"></i> }
+        </a>
+      }
+    </nav>
+    <div class="side-foot">
+      <div class="nw card flat sunk">
+        <div class="xs muted">Tài sản ròng</div>
+        <div class="num strong">{{ store.settings().hideBalances ? '••••••' : store.money(store.netWorth()) }}</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="btn ghost icon hide-m side-toggle" (click)="toggleSidebar()" [attr.aria-label]="collapsed() ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'" [attr.data-tip]="collapsed() ? 'Mở rộng' : 'Thu gọn'"><app-icon name="sidebar" /></button>
+      <div class="mtitle show-m"><span class="logo sm"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-5 4 4 7-8"/></svg></span>Lumen</div>
+      <button class="searchbtn hide-m" (click)="ui.palette.set(true)" aria-label="Tìm kiếm (Ctrl+K)">
+        <app-icon name="search" [size]="18" /><span class="grow">Tìm giao dịch, trang, hành động…</span><span class="kbd">Ctrl K</span>
+      </button>
+      <span class="grow show-m"></span>
+      <button class="btn ghost icon show-m" (click)="ui.palette.set(true)" aria-label="Tìm kiếm"><app-icon name="search" /></button>
+      <button class="btn ghost icon" (click)="toggleHide()" [attr.aria-label]="store.settings().hideBalances ? 'Hiện số dư' : 'Ẩn số dư'" [attr.data-tip]="store.settings().hideBalances ? 'Hiện số dư' : 'Ẩn số dư'"><app-icon [name]="store.settings().hideBalances ? 'eyeOff' : 'eye'" /></button>
+      <button class="btn ghost icon" (click)="toggleTheme()" [attr.aria-label]="dark() ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'" [attr.data-tip]="dark() ? 'Giao diện sáng' : 'Giao diện tối'"><app-icon [name]="dark() ? 'sun' : 'moon'" /></button>
+      <button class="btn ghost icon bellbtn" (click)="ui.notifOpen.set(true)" aria-label="Thông báo">
+        <app-icon name="bell" />@if (store.unread()) { <span class="count" [class.urgent]="store.urgentUnread()">{{ store.unread() > 9 ? '9+' : store.unread() }}</span> }
+      </button>
+      <button class="btn primary hide-m" (click)="ui.openTxn()"><app-icon name="plus" [size]="18" />Thêm giao dịch</button>
+      <div class="profile" (click)="$event.stopPropagation()">
+        <button class="avatar" (click)="menu.set(!menu())" aria-haspopup="menu" [attr.aria-expanded]="menu()" aria-label="Tài khoản">{{ initials() }}</button>
+        @if (menu()) {
+          <div class="dd" role="menu">
+            <div class="who"><div class="strong">{{ store.settings().name }}</div><div class="xs muted">{{ store.settings().email }}</div></div>
+            <hr class="divider" />
+            <div class="xs muted" style="padding:0 .6rem .3rem">Giao diện</div>
+            <div class="seg" style="margin:0 .4rem .4rem">
+              <button [class.on]="store.settings().theme === 'light'" (click)="setTheme('light')">Sáng</button>
+              <button [class.on]="store.settings().theme === 'dark'" (click)="setTheme('dark')">Tối</button>
+              <button [class.on]="store.settings().theme === 'system'" (click)="setTheme('system')">Hệ thống</button>
+            </div>
+            <a class="di" routerLink="/settings" role="menuitem"><app-icon name="settings" [size]="16" />Cài đặt</a>
+            <button class="di" (click)="menu.set(false); ui.importOpen.set(true)" role="menuitem"><app-icon name="upload" [size]="16" />Nhập dữ liệu</button>
+            <button class="di" (click)="menu.set(false); logout()" role="menuitem"><app-icon name="logout" [size]="16" />Đăng xuất</button>
+          </div>
+        }
+      </div>
+    </header>
+
+    <main id="main" class="content"><div class="inner"><router-outlet /></div></main>
+  </div>
+
+  <!-- Mobile bottom nav -->
+  <nav class="bottomnav" aria-label="Điều hướng di động">
+    <a routerLink="/" aria-label="Tổng quan" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><app-icon name="home" [size]="22" /><span>Tổng quan</span></a>
+    <a routerLink="/transactions" aria-label="Giao dịch" routerLinkActive="active"><app-icon name="receipt" [size]="22" /><span>Giao dịch</span></a>
+    <button class="addbtn" (click)="ui.openTxn()" aria-label="Thêm giao dịch nhanh"><app-icon name="plus" [size]="26" [stroke]="2.2" /></button>
+    <a routerLink="/analytics" aria-label="Phân tích" routerLinkActive="active"><app-icon name="chart" [size]="22" /><span>Phân tích</span></a>
+    <button aria-label="Thêm" [class.active]="isMore()" (click)="ui.moreOpen.set(true)" aria-haspopup="dialog"><app-icon name="menu" [size]="22" /><span>Thêm</span></button>
+  </nav>
+</div>
+
+} @else {
+  <router-outlet />
+}
+
+<!-- Global overlays -->
+@if (ui.moreOpen()) {
+  <app-sheet title="Thêm" (closed)="ui.moreOpen.set(false)">
+    <div class="more-grid">
+      @for (n of moreItems; track n.path) { <button class="more-item" (click)="go(n.path)"><span class="ico-box"><app-icon [name]="n.icon" /></span><span>{{ n.label }}</span></button> }
+    </div>
+  </app-sheet>
+}
+@if (ui.txnEditor()) { <app-txn-editor /> }
+@if (ui.txnDetail()) { <app-txn-detail /> }
+@if (ui.notifOpen()) { <app-notif-panel /> }
+@if (ui.palette()) { <app-palette /> }
+@if (ui.importOpen()) { <app-import-wizard /> }
+<app-confirm />
+<app-toasts />
