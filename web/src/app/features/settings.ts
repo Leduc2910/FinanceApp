@@ -122,7 +122,7 @@ type CatForm = Omit<Category, 'id'> & { id?: string; budget: number };
           </section>
           <section class="card s12">
             <div class="card-head"><div><h2>Nhật ký thay đổi</h2><div class="sub">20 thao tác gần nhất trên dữ liệu quan trọng</div></div></div>
-            <div class="list">@for (a of store.audit().slice(0, 20); track a.id) { <div class="li" style="min-height:44px"><span class="badge">{{ a.entity }}</span><div class="main"><div class="t" style="font-weight:400">{{ a.action }} · <span class="muted">{{ a.summary }}</span></div></div><span class="xs muted num">{{ a.at.slice(0, 16).replace('T', ' ') }}</span></div> } @empty { <p class="muted small">Chưa có thay đổi nào trong phiên này.</p> }</div>
+            <div class="list">@for (a of store.audit().slice(0, 20); track a.id) { <div class="li" style="min-height:44px"><span class="badge">{{ a.entity }}</span><div class="main"><div class="t" style="font-weight:400">{{ a.action }} · <span class="muted">{{ a.summary }}</span></div></div><span class="xs muted num">{{ localStamp(a.at) }}</span></div> } @empty { <p class="muted small">Chưa có thay đổi nào trong phiên này.</p> }</div>
           </section>
         </div>
       }
@@ -193,6 +193,8 @@ export class SettingsPage {
   protected tab = signal('profile');
   protected s = this.store.settings;
   protected themes: { v: 'light' | 'dark' | 'system'; l: string; icon: string }[] = [{ v: 'light', l: 'Sáng', icon: 'sun' }, { v: 'dark', l: 'Tối', icon: 'moon' }, { v: 'system', l: 'Hệ thống', icon: 'monitor' }];
+  /** Server timestamps are UTC; show "yyyy-MM-dd HH:mm" (24h) in the viewer's local time. */
+  protected localStamp = (iso: string) => { const d = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : iso + 'Z'); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
   protected accents = ACCENTS; protected icons = ICON_NAMES; protected colors = ICON_COLORS; protected days = Array.from({ length: 28 }, (_, i) => i + 1);
   protected widgetsDefault = DEFAULT_WIDGETS.map(id => ({ id, visible: true }));
   protected zones = ['Asia/Ho_Chi_Minh', 'Asia/Bangkok', 'Asia/Singapore', 'Asia/Tokyo', 'Europe/London', 'America/New_York', 'UTC'];

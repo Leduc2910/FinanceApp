@@ -82,9 +82,9 @@ export class MoneyInput {
   private fmt(n: number) { return n ? new Intl.NumberFormat(this.store.settings().locale).format(n) : ''; }
   onInput(raw: string) {
     const clean = raw.replace(/[^\d.,kKtrTRmMbBỷỶyY]/g, '');
-    const v = parseAmount(clean);
-    if (/[a-zA-Zỷ]/.test(clean)) { this.text.set(clean); this.value.set(Number.isFinite(v) ? v : 0); return; }
-    const n = Number.isFinite(v) ? v : 0; this.value.set(n); this.text.set(n ? this.fmt(n) : '');
+    if (/[a-zA-Zỷ]/.test(clean)) { const v = parseAmount(clean); this.text.set(clean); this.value.set(Number.isFinite(v) ? v : 0); return; }
+    // Plain digits: separators are only grouping marks from our own formatting (e.g. "4.450" + "0").
+    const n = Number(clean.replace(/\D/g, '')) || 0; this.value.set(n); this.text.set(n ? this.fmt(n) : '');
   }
   commit() { const v = this.value(); this.text.set(this.fmt(v)); }
 }

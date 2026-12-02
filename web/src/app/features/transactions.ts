@@ -52,7 +52,7 @@ const PAGE = 40;
       <div class="bulk card">
         <span class="strong">Đã chọn {{ selected().size }}</span>
         <span class="grow"></span>
-        <select class="select sm" style="width:auto" (change)="bulkCategory($any($event.target).value); $any($event.target).value = ''" aria-label="Đổi danh mục hàng loạt"><option value="">Đổi danh mục…</option>@for (c of store.categories(); track c.id) { <option [value]="c.id">{{ c.kind === 'income' ? '↓ ' : '↑ ' }}{{ c.parentId ? '   ' : '' }}{{ c.name }}</option> }</select>
+        <select class="select sm" style="width:auto" (change)="bulkCategory($any($event.target).value); $any($event.target).value = ''" aria-label="Đổi danh mục hàng loạt"><option value="">Đổi danh mục…</option>@for (c of store.categories(); track c.id) { <option [value]="c.id">{{ c.kind === 'income' ? '↓ ' : '↑ ' }}{{ c.parentId ? '↳ ' : '' }}{{ c.name }}</option> }</select>
         <button class="btn danger sm" (click)="bulkDelete()"><app-icon name="trash" [size]="14" />Xóa</button>
         <button class="btn ghost sm" (click)="selected.set(emptySet)">Bỏ chọn</button>
       </div>
@@ -99,7 +99,19 @@ const PAGE = 40;
             <div class="list">@for (t of g.items; track t.id) { <app-txn-item [t]="t" [selectable]="selectMode()" [selected]="selected().has(t.id)" (toggle)="toggle(t)" (open)="openItem($event)" /> }</div>
           }
         } @else { <div class="list">@for (t of items(); track t.id) { <app-txn-item [t]="t" [selectable]="selectMode()" [selected]="selected().has(t.id)" (toggle)="toggle(t)" (open)="openItem($event)" /> }</div> }
-        @if (items().length < total()) { <div class="center" style="padding:1rem"><button class="btn" [disabled]="loadingMore()" (click)="more()">{{ loadingMore() ? 'Đang tải…' : 'Tải thêm (' + (total() - items().length) + ' còn lại)' }}</button></div> }
+        @if (pages() > 1) {
+          <div class="pager-wrap">
+          <nav class="pager" aria-label="Phân trang">
+            <button class="btn sm" [disabled]="page() === 1 || loadingMore()" (click)="goTo(page() - 1)" aria-label="Trang trước"><app-icon name="chevL" [size]="16" /></button>
+            @for (p of pageList(); track $index) {
+              @if (p === 0) { <span class="muted">…</span> }
+              @else { <button class="btn sm num" [class.primary]="p === page()" [disabled]="loadingMore()" [attr.aria-current]="p === page() ? 'page' : null" (click)="goTo(p)">{{ p }}</button> }
+            }
+            <button class="btn sm" [disabled]="page() === pages() || loadingMore()" (click)="goTo(page() + 1)" aria-label="Trang sau"><app-icon name="chevR" [size]="16" /></button>
+          </nav>
+          <div class="center xs muted" style="padding-bottom:.5rem">Trang {{ page() }}/{{ pages() }} · {{ total() }} giao dịch</div>
+          </div>
+        }
       }
     </div>
     }
@@ -108,7 +120,7 @@ const PAGE = 40;
   <ng-template #filters>
     <div class="fgrid">
       <div class="field"><label>Tài khoản</label><select aria-label="Tài khoản" class="select" [value]="acct()" (change)="acct.set($any($event.target).value)"><option value="">Tất cả</option>@for (a of store.accounts(); track a.id) { <option [value]="a.id">{{ a.name }}</option> }</select></div>
-      <div class="field"><label>Danh mục</label><select aria-label="Danh mục" class="select" [value]="cat()" (change)="cat.set($any($event.target).value)"><option value="">Tất cả</option>@for (c of store.categories(); track c.id) { <option [value]="c.id">{{ c.kind === 'income' ? '↓ ' : '↑ ' }}{{ c.parentId ? '   ' : '' }}{{ c.name }}</option> }</select></div>
+      <div class="field"><label>Danh mục</label><select aria-label="Danh mục" class="select" [value]="cat()" (change)="cat.set($any($event.target).value)"><option value="">Tất cả</option>@for (c of store.categories(); track c.id) { <option [value]="c.id">{{ c.kind === 'income' ? '↓ ' : '↑ ' }}{{ c.parentId ? '↳ ' : '' }}{{ c.name }}</option> }</select></div>
       <div class="field"><label>Từ ngày</label><input aria-label="Từ ngày" class="input" type="date" [value]="from()" (input)="from.set($any($event.target).value)" /></div>
       <div class="field"><label>Đến ngày</label><input aria-label="Đến ngày" class="input" type="date" [value]="to()" (input)="to.set($any($event.target).value)" /></div>
       <div class="field"><label>Số tiền từ</label><input aria-label="Số tiền từ" class="input num" inputmode="numeric" placeholder="0" [value]="min() || ''" (input)="min.set(+($any($event.target).value.replace(/\\D/g, '')) || 0)" /></div>
@@ -134,6 +146,10 @@ const PAGE = 40;
     .fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .75rem; }
     .bulk { display: flex; align-items: center; gap: .6rem; padding: .6rem .9rem; flex-wrap: wrap; position: sticky; top: calc(var(--topbar-h) + .5rem); z-index: 10; border-color: var(--accent); }
     .fab-tools { display: none; }
+    .pager-wrap { position: sticky; bottom: 0; z-index: 20; margin: .5rem -.75rem -.5rem; border-top: 1px solid var(--border); border-radius: 0 0 var(--r) var(--r); background: color-mix(in srgb, var(--card) 94%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+    @media (max-width: 767px) { .pager-wrap { bottom: calc(var(--bottomnav-h) + 20px + env(safe-area-inset-bottom)); border-radius: var(--r); border: 1px solid var(--border); margin: .5rem 0 0; } }
+    .pager { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .35rem; padding: .6rem .5rem .25rem; }
+    .pager .btn { min-width: 36px; }
     .cgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; } .cgrid.wd { margin-bottom: .4rem; } .wd span { text-align: center; font-size: .72rem; font-weight: 600; color: var(--text-3); }
     .cell { min-width: 0; overflow: hidden; aspect-ratio: 1 / 1.1; min-height: 54px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px; padding: 6px 2px 2px; transition: background 150ms, transform 90ms; } .cell:hover { background: var(--card-2); } .cell:active { transform: scale(.94); }
     .cell .d { font-weight: 500; font-size: .9rem; } .cell .a { font-size: .6rem; line-height: 1.2; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -153,7 +169,14 @@ export class Transactions {
   protected calMonth = signal(this.store.today().slice(0, 7)); protected calDay = signal(this.store.today());
   protected showFilters = signal(false); protected selectMode = signal(false); protected selected = signal<Set<string>>(new Set());
   protected items = signal<Txn[]>([]); protected total = signal(0); protected totals = signal({ inc: 0, exp: 0 });
-  protected busy = signal(true); protected loadingMore = signal(false); private page = 1; private seq = 0; private ready = false;
+  protected busy = signal(true); protected loadingMore = signal(false); protected page = signal(1); private seq = 0; private ready = false;
+  protected pages = computed(() => Math.max(1, Math.ceil(this.total() / PAGE)));
+  /** Page numbers to show (0 = ellipsis): first, last and a window around the current page. */
+  protected pageList = computed(() => {
+    const n = this.pages(), c = this.page(); const set = new Set([1, n, c - 1, c, c + 1].filter(p => p >= 1 && p <= n));
+    const out: number[] = []; let prev = 0; for (const p of [...set].sort((a, b) => a - b)) { if (p - prev > 1) out.push(0); out.push(p); prev = p; }
+    return out;
+  });
   protected mobile = signal(matchMedia('(max-width: 767px)').matches);
 
   constructor() {
@@ -193,23 +216,26 @@ export class Transactions {
     const seq = ++this.seq; this.busy.set(true);
     try {
       const r = await this.store.txnPage({ ...q, page: 1, pageSize: PAGE }); if (seq !== this.seq) return;
-      this.items.set(r.items); this.total.set(r.total); this.totals.set({ inc: r.totalIncome, exp: r.totalExpense }); this.page = 1; this.ready = true;
+      this.items.set(r.items); this.total.set(r.total); this.totals.set({ inc: r.totalIncome, exp: r.totalExpense }); this.page.set(1); this.ready = true;
     } catch { /* the store reports API errors */ } finally { if (seq === this.seq) this.busy.set(false); }
   }
-  /** Re-fetch the pages already loaded so the list matches the server after a write. */
+  /** Re-fetch the current page so the list matches the server after a write. */
   private async refresh() {
-    const seq = this.seq; const pages = Math.min(25, Math.max(1, Math.ceil(this.items().length / PAGE))); const q = this.query();
+    const seq = this.seq; const q = this.query(); let p = this.page();
     try {
-      const rs = await Promise.all(Array.from({ length: pages }, (_, i) => this.store.txnPage({ ...q, page: i + 1, pageSize: PAGE })));
-      if (seq !== this.seq) return; const items = rs.flatMap(r => r.items);
-      this.items.set(items); this.total.set(rs[0].total); this.totals.set({ inc: rs[0].totalIncome, exp: rs[0].totalExpense }); this.page = pages;
+      let r = await this.store.txnPage({ ...q, page: p, pageSize: PAGE });
+      const last = Math.max(1, Math.ceil(r.total / PAGE));
+      if (p > last) { p = last; r = await this.store.txnPage({ ...q, page: p, pageSize: PAGE }); }
+      if (seq !== this.seq) return;
+      this.items.set(r.items); this.total.set(r.total); this.totals.set({ inc: r.totalIncome, exp: r.totalExpense }); this.page.set(p);
     } catch { /* ignore: next write retries */ }
   }
-  async more() {
-    if (this.loadingMore()) return; this.loadingMore.set(true); const seq = this.seq;
+  async goTo(p: number) {
+    if (this.loadingMore() || p < 1 || p > this.pages() || p === this.page()) return; this.loadingMore.set(true); const seq = this.seq;
     try {
-      const r = await this.store.txnPage({ ...this.query(), page: this.page + 1, pageSize: PAGE }); if (seq !== this.seq) return;
-      const have = new Set(this.items().map(t => t.id)); this.items.update(x => [...x, ...r.items.filter(t => !have.has(t.id))]); this.page++; this.total.set(r.total);
+      const r = await this.store.txnPage({ ...this.query(), page: p, pageSize: PAGE }); if (seq !== this.seq) return;
+      this.items.set(r.items); this.page.set(p); this.total.set(r.total); this.selected.set(new Set());
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch { /* store reports it */ } finally { this.loadingMore.set(false); }
   }
   /** Instant local feedback for writes (the server confirmation then re-syncs through `txnVersion`). */
@@ -217,7 +243,7 @@ export class Transactions {
     const adj = (t: Txn, sign: 1 | -1) => this.totals.update(v => ({ inc: v.inc + (t.type === 'income' ? sign * t.amount : 0), exp: v.exp + (t.type === 'expense' ? sign * t.amount : 0) }));
     const byNew = (a: Txn, b: Txn) => (b.date + b.time).localeCompare(a.date + a.time); const sorted = this.sort() === 'new' || this.sort() === 'old';
     const idx = this.items().findIndex(t => t.id === (e.oldId ?? e.txn.id) || t.id === e.txn.id);
-    if (e.kind === 'add') { if (!this.hasFilters() && this.sort() === 'new' && idx < 0) { this.items.update(x => [e.txn, ...x].sort(byNew)); this.total.update(n => n + 1); adj(e.txn, 1); } }
+    if (e.kind === 'add') { if (!this.hasFilters() && this.sort() === 'new' && idx < 0 && this.page() === 1) { this.items.update(x => [e.txn, ...x].sort(byNew).slice(0, PAGE)); this.total.update(n => n + 1); adj(e.txn, 1); } }
     else if (e.kind === 'update') { if (idx >= 0) { const old = this.items()[idx]; if (old.id === e.txn.id || e.oldId) { adj(old, -1); adj(e.txn, 1); } this.items.update(x => { const n = [...x]; n[idx] = e.txn; return sorted && this.sort() === 'new' ? n.sort(byNew) : n; }); } }
     else if (idx >= 0) { const old = this.items()[idx]; this.items.update(x => x.filter((_, i) => i !== idx)); this.total.update(n => Math.max(0, n - 1)); adj(old, -1); this.selected.update(s => { const n = new Set(s); n.delete(old.id); return n; }); }
   }
@@ -225,8 +251,8 @@ export class Transactions {
   protected grouped = computed(() => this.sort() === 'new' || this.sort() === 'old');
   protected groups = computed(() => {
     const m = new Map<string, Txn[]>(); for (const t of this.items()) (m.get(t.date) ?? m.set(t.date, []).get(t.date)!).push(t);
-    const more = this.items().length < this.total(); const arr = [...m.entries()];
-    return arr.map(([date, items], i) => ({ date, items, partial: more && i === arr.length - 1, net: sum(items.filter(i => i.type !== 'transfer').map(i => (i.type === 'income' ? i.amount : -i.amount))) }));
+    const pg = this.page(), np = this.pages(); const arr = [...m.entries()];
+    return arr.map(([date, items], i) => ({ date, items, partial: (pg > 1 && i === 0) || (pg < np && i === arr.length - 1), net: sum(items.filter(i => i.type !== 'transfer').map(i => (i.type === 'income' ? i.amount : -i.amount))) }));
   });
 
   protected chips = computed(() => {

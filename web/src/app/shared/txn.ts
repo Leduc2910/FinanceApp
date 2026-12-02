@@ -110,7 +110,7 @@ export class TxnItem {
       }
       <div class="two">
         <div class="field"><label>Ngày</label><input aria-label="Ngày" class="input" type="date" [value]="date()" (input)="date.set($any($event.target).value)" [class.invalid]="submitted() && !date()" /></div>
-        <div class="field"><label>Giờ</label><input aria-label="Giờ" class="input" type="time" [value]="time()" (input)="time.set($any($event.target).value)" /></div>
+        <div class="field"><label>Giờ</label><div class="row" style="gap:.4rem;flex-wrap:nowrap"><input #hh aria-label="Giờ" class="input num" style="text-align:center" inputmode="numeric" maxlength="2" placeholder="HH" autocomplete="off" [value]="hour()" (focus)="hh.select()" (input)="onHour(hh, mm)" (blur)="fixTime()" /><span class="muted">:</span><input #mm aria-label="Phút" class="input num" style="text-align:center" inputmode="numeric" maxlength="2" placeholder="mm" autocomplete="off" [value]="minute()" (focus)="mm.select()" (input)="onMinute(mm)" (blur)="fixTime()" /></div></div>
       </div>
       @if (type() === 'transfer') {
         <p class="xs muted">Chuyển giữa các tài khoản của bạn không được tính là thu nhập hay chi tiêu.</p>
@@ -188,7 +188,17 @@ export class TxnEditor {
   protected accountId = signal<string>(this.d.accountId ?? this.store.suggestAccount(this.d.categoryId) ?? this.store.activeAccounts()[0]?.id ?? '');
   protected toAccountId = signal<string | undefined>(this.d.toAccountId);
   protected date = signal(this.d.date ?? todayStr());
-  protected time = signal(this.d.time ?? nowTime());
+  protected time = signal((this.d.time ?? nowTime()).slice(0, 5));
+  /** 24-hour typed time (a native time input follows the OS and may show AM/PM). */
+  protected hour = signal(this.time().slice(0, 2)); protected minute = signal(this.time().slice(3, 5));
+  private clamp(raw: string, max: number) { const d = raw.replace(/\D/g, '').slice(0, 2); return d.length === 2 && +d > max ? String(max) : d; }
+  private sync() { this.time.set(`${this.hour().padStart(2, '0')}:${this.minute().padStart(2, '0')}`); }
+  protected onHour(el: HTMLInputElement, next: HTMLInputElement) {
+    const v = this.clamp(el.value, 23); el.value = v; this.hour.set(v); this.sync();
+    if (v.length === 2) { next.focus(); next.select(); }
+  }
+  protected onMinute(el: HTMLInputElement) { const v = this.clamp(el.value, 59); el.value = v; this.minute.set(v); this.sync(); }
+  protected fixTime() { this.hour.set(this.hour().padStart(2, '0')); this.minute.set(this.minute().padStart(2, '0')); this.sync(); }
   protected merchant = signal(this.d.merchant ?? '');
   protected note = signal(this.d.note ?? '');
   protected tagsText = signal((this.d.tags ?? []).join(', '));
@@ -307,7 +317,7 @@ export class TxnDetail {
   private fetchEffect = effect(() => { const id = this.ui.txnDetail(); if (id && !this.store.txnById(id)) untracked(() => void this.store.loadTxn(id).catch(() => this.ui.txnDetail.set(null))); });
   protected cat = computed(() => this.store.cat(this.t()?.categoryId));
   /** Server timestamps are UTC (no zone suffix): show them in the viewer's local time. */
-  protected ts = (iso: string) => { const d = new Date(/[zZ]|[+-]dd:dd$/.test(iso) ? iso : iso + 'Z'); const p = (n: number) => String(n).padStart(2, '0'); return `${this.store.date(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`)} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+  protected ts = (iso: string) => { const d = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : iso + 'Z'); const p = (n: number) => String(n).padStart(2, '0'); return `${this.store.date(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`)} ${p(d.getHours())}:${p(d.getMinutes())}`; };
   /** Receipts are private files behind auth, so images are fetched as blobs. */
   protected imgUrl = signal('');
   private revoke = () => { const u = this.imgUrl(); if (u) URL.revokeObjectURL(u); };
