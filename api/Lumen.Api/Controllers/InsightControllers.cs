@@ -135,10 +135,13 @@ public class NotificationsController(AppDbContext db, Ledger ledger, ICurrentUse
             Add($"bud:{b.Id}:{lv}:{s.From}", lv == 100 ? NoticeLevel.High : lv == 80 ? NoticeLevel.Medium : NoticeLevel.Low, "budget",
                 lv == 100 ? $"“{b.Name}” đã vượt hạn mức" : $"“{b.Name}” đã dùng {lv}%", lv == 100 ? $"Vượt {M(-s.Remaining)}." : $"Còn {M(s.Remaining)} trong {s.DaysLeft} ngày tới.", "/budgets");
         }
-        foreach (var r in await Db.RecurringTransactions.AsNoTracking().Where(r => r.Active && r.Type == TxnType.Expense).ToListAsync(ct))
+        foreach (var r in await Db.RecurringTransactions.AsNoTracking().Where(r => r.Active).ToListAsync(ct))
         {
             var days = r.NextDate.DayNumber - today.DayNumber; if (days > Math.Max(1, r.ReminderDays)) continue;
-            Add($"rec:{r.Id}:{r.NextDate}", days <= 0 && !r.AutoCreate ? NoticeLevel.High : NoticeLevel.Medium, "recurring", days <= 0 && !r.AutoCreate ? $"Cần xác nhận: {r.Name}" : $"Sắp đến hạn: {r.Name}", $"{M(r.Amount)} • {r.NextDate:dd/MM/yyyy}", "/recurring");
+            var body = $"{M(r.Amount)} • {r.NextDate:dd/MM/yyyy}";
+            // Two distinct notices per occurrence: an early reminder, and (for non-auto items) "needs confirming" once due — so the second is never swallowed by the first.
+            if (days <= 0 && !r.AutoCreate) Add($"rec-due:{r.Id}:{r.NextDate}", NoticeLevel.High, "recurring", $"Cần xác nhận: {r.Name}", body, $"/recurring?confirm={r.Id}");
+            else Add($"rec:{r.Id}:{r.NextDate}", NoticeLevel.Medium, "recurring", r.Type == TxnType.Income ? $"Sắp nhận: {r.Name}" : $"Sắp đến hạn: {r.Name}", body, "/recurring");
         }
         foreach (var d in await Db.Debts.AsNoTracking().Include(d => d.Payments).Where(d => !d.Archived).ToListAsync(ct))
         {
