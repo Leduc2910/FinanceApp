@@ -103,7 +103,7 @@ public class AccountsController(AppDbContext db, Ledger ledger) : ApiBase(db, le
 [Route("api/categories")]
 public class CategoriesController(AppDbContext db, Ledger ledger) : ApiBase(db, ledger)
 {
-    private static CategoryDto Map(Category c) => new(c.Id, c.Name, c.Kind, c.Icon, c.Color, c.ParentId, c.IsHidden, c.IsDefault);
+    private static CategoryDto Map(Category c) => new(c.Id, c.Name, c.Kind, c.Icon, c.Color, c.ParentId, c.IsHidden, c.IsDefault, c.SortOrder);
     private async Task<Category> Find(Guid id, CancellationToken ct) => await Db.Categories.FirstOrDefaultAsync(c => c.Id == id, ct) ?? throw ApiException.NotFound("Không tìm thấy danh mục");
 
     [HttpGet]
@@ -111,7 +111,7 @@ public class CategoriesController(AppDbContext db, Ledger ledger) : ApiBase(db, 
     {
         var q = Db.Categories.AsNoTracking().AsQueryable();
         if (kind is { } k) q = q.Where(c => c.Kind == k); if (!includeHidden) q = q.Where(c => !c.IsHidden);
-        return (await q.OrderBy(c => c.Kind).ThenBy(c => c.CreatedAt).ThenBy(c => c.Name).ToListAsync(ct)).Select(Map).ToList();
+        return (await q.OrderBy(c => c.Kind).ThenBy(c => c.SortOrder).ThenBy(c => c.CreatedAt).ThenBy(c => c.Name).ToListAsync(ct)).Select(Map).ToList();
     }
 
     private async Task CheckParent(Guid? parentId, CategoryKind kind, Guid? selfId, CancellationToken ct)
@@ -129,6 +129,7 @@ public class CategoriesController(AppDbContext db, Ledger ledger) : ApiBase(db, 
     {
         await CheckParent(i.ParentId, i.Kind, null, ct);
         var c = new Category { Name = i.Name.Trim(), Kind = i.Kind, Icon = i.Icon ?? "dots", Color = i.Color ?? "#8a8f9a", ParentId = i.ParentId, IsHidden = i.Hidden };
+        c.SortOrder = (await Db.Categories.Where(x => x.Kind == i.Kind).MaxAsync(x => (int?)x.SortOrder, ct) ?? 0) + 1; // new categories go last
         Db.Categories.Add(c); Db.Audit("category", c.Id, "create", c.Name); await Db.SaveChangesAsync(ct); return Created("", Map(c));
     }
 
@@ -139,6 +140,18 @@ public class CategoriesController(AppDbContext db, Ledger ledger) : ApiBase(db, 
         await CheckParent(i.ParentId, c.Kind, id, ct);
         c.Name = i.Name.Trim(); c.Icon = i.Icon ?? c.Icon; c.Color = i.Color ?? c.Color; c.ParentId = i.ParentId; c.IsHidden = i.Hidden;
         Db.Audit("category", id, "update", c.Name); await Db.SaveChangesAsync(ct); return Map(c);
+    }
+
+    /// <summary>Sets the display order of a sibling group: ids must share kind and parent; position in the list becomes the order.</summary>
+    [HttpPut("reorder")]
+    public async Task<IActionResult> Reorder(CategoryReorderInput i, CancellationToken ct)
+    {
+        var ids = i.Ids.Distinct().ToList();
+        var cats = await Db.Categories.Where(c => ids.Contains(c.Id)).ToListAsync(ct);
+        if (cats.Count != ids.Count) throw ApiException.NotFound("Không tìm thấy danh mục");
+        if (cats.Select(c => (c.Kind, c.ParentId)).Distinct().Count() > 1) throw ApiException.Bad("Chỉ sắp xếp các danh mục cùng loại và cùng cấp");
+        for (var n = 0; n < ids.Count; n++) cats.First(c => c.Id == ids[n]).SortOrder = n + 1;
+        await Db.SaveChangesAsync(ct); return NoContent();
     }
 
     /// <summary>Deleting moves its transactions (and children) to <paramref name="moveTo"/> or leaves them uncategorized.</summary>

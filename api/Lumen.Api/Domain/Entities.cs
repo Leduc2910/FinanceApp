@@ -84,6 +84,8 @@ public class Category : UserOwned
     public Guid? ParentId { get; set; }
     public bool IsHidden { get; set; }
     public bool IsDefault { get; set; }
+    /// <summary>User-defined display order among siblings (same kind and parent); ties fall back to creation order.</summary>
+    public int SortOrder { get; set; }
 }
 
 public class Transaction : UserOwned

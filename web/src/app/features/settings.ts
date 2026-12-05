@@ -87,14 +87,23 @@ type CatForm = Omit<Category, 'id'> & { id?: string; budget: number };
           <app-seg [options]="kinds" [(value)]="catKind" />
           <div class="list" style="margin-top:.75rem">
             @for (c of topCats(); track c.id) {
-              <div class="li click" (click)="openCat(c)" tabindex="0" (keydown.enter)="openCat(c)" [style.opacity]="c.hidden ? .55 : 1">
-                <app-ico [name]="c.icon" [color]="c.color" size="sm" /><div class="main"><div class="t">{{ c.name }}</div><div class="s">{{ store.childrenOf(c.id).length }} danh mục con{{ store.categoryBudget(c.id) ? ' · NS ' + store.compact(store.categoryBudget(c.id)) + '/tháng' : '' }}</div></div>
-                @if (c.hidden) { <span class="badge">Đã ẩn</span> } @if (c.isDefault) { <span class="badge hide-m">Mặc định</span> }
-                <button class="btn ghost sm" (click)="$event.stopPropagation(); openCat(undefined, c.id)"><app-icon name="plus" [size]="14" />Con</button>
+              <div class="cgroup" data-scope="top" [attr.data-id]="c.id" [class.dragging]="drag()?.id === c.id" [class.drop-before]="drop()?.id === c.id && !drop()!.after" [class.drop-after]="drop()?.id === c.id && drop()!.after">
+                <div class="li click" (click)="openCat(c)" tabindex="0" (keydown.enter)="openCat(c)" [style.opacity]="c.hidden ? .55 : 1">
+                  <span class="grip" role="button" tabindex="0" title="Kéo để sắp xếp" [attr.aria-label]="'Sắp xếp ' + c.name + ' (mũi tên lên/xuống)'" (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()" (pointerdown)="dragStart($event, c)" (pointermove)="dragMove($event)" (pointerup)="dragEnd($event)" (pointercancel)="dragCancel()" (keydown.arrowUp)="$event.preventDefault(); store.moveCategory(c.id, -1)" (keydown.arrowDown)="$event.preventDefault(); store.moveCategory(c.id, 1)"><app-icon name="menu" [size]="18" /></span>
+                  @if (store.childrenOf(c.id).length) { <button class="btn ghost sm icon fold" (click)="$event.stopPropagation(); toggleFold(c.id)" [attr.aria-expanded]="!folded().has(c.id)" [attr.aria-label]="(folded().has(c.id) ? 'Mở ' : 'Thu gọn ') + c.name"><app-icon [name]="folded().has(c.id) ? 'chevR' : 'chevD'" [size]="16" /></button> } @else { <span class="fold-gap"></span> }
+                  <app-ico [name]="c.icon" [color]="c.color" size="sm" /><div class="main"><div class="t">{{ c.name }}</div><div class="s">{{ store.childrenOf(c.id).length }} danh mục con{{ store.categoryBudget(c.id) ? ' · NS ' + store.compact(store.categoryBudget(c.id)) + '/tháng' : '' }}</div></div>
+                  @if (c.hidden) { <span class="badge">Đã ẩn</span> } @if (c.isDefault) { <span class="badge hide-m">Mặc định</span> }
+                  <button class="btn ghost sm" (click)="$event.stopPropagation(); openCat(undefined, c.id)"><app-icon name="plus" [size]="14" />Con</button>
+                </div>
+                @if (!folded().has(c.id)) {
+                  @for (k of store.childrenOf(c.id); track k.id) {
+                    <div class="li click sub" [attr.data-scope]="c.id" [attr.data-id]="k.id" [class.dragging]="drag()?.id === k.id" [class.drop-before]="drop()?.id === k.id && !drop()!.after" [class.drop-after]="drop()?.id === k.id && drop()!.after" (click)="openCat(k)" tabindex="0" (keydown.enter)="openCat(k)" [style.opacity]="k.hidden ? .55 : 1">
+                      <span class="grip" role="button" tabindex="0" title="Kéo để sắp xếp" [attr.aria-label]="'Sắp xếp ' + k.name + ' (mũi tên lên/xuống)'" (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()" (pointerdown)="dragStart($event, k)" (pointermove)="dragMove($event)" (pointerup)="dragEnd($event)" (pointercancel)="dragCancel()" (keydown.arrowUp)="$event.preventDefault(); store.moveCategory(k.id, -1)" (keydown.arrowDown)="$event.preventDefault(); store.moveCategory(k.id, 1)"><app-icon name="menu" [size]="18" /></span>
+                      <app-ico [name]="k.icon" [color]="k.color" size="sm" /><div class="main"><div class="t">{{ k.name }}</div>@if (store.categoryBudget(k.id)) { <div class="s">NS {{ store.compact(store.categoryBudget(k.id)) }}/tháng</div> }</div>@if (k.hidden) { <span class="badge">Đã ẩn</span> }
+                    </div>
+                  }
+                }
               </div>
-              @for (k of store.childrenOf(c.id); track k.id) {
-                <div class="li click sub" (click)="openCat(k)" tabindex="0" (keydown.enter)="openCat(k)" [style.opacity]="k.hidden ? .55 : 1"><app-ico [name]="k.icon" [color]="k.color" size="sm" /><div class="main"><div class="t">{{ k.name }}</div>@if (store.categoryBudget(k.id)) { <div class="s">NS {{ store.compact(store.categoryBudget(k.id)) }}/tháng</div> }</div>@if (k.hidden) { <span class="badge">Đã ẩn</span> }</div>
-              }
             }
           </div>
         </section>
@@ -177,6 +186,11 @@ type CatForm = Omit<Category, 'id'> & { id?: string; budget: number };
     </app-sheet>
   }`,
   styles: [`
+    .grip { display: inline-grid; place-items: center; width: 32px; height: 36px; flex-shrink: 0; border-radius: 10px; color: var(--text-3); cursor: grab; touch-action: none; user-select: none; } .grip:hover, .grip:focus-visible { background: var(--card-2); color: var(--text); } .grip:active { cursor: grabbing; }
+    .fold { padding: 0; min-width: 28px; width: 28px; height: 28px; margin-left: -.4rem; margin-right: -.3rem; } .fold-gap { width: 0; }
+    .cgroup { border-radius: 18px; } .cgroup.dragging, .li.dragging { opacity: .45; }
+    .drop-before { box-shadow: 0 -2px 0 var(--accent); } .drop-after { box-shadow: 0 2px 0 var(--accent); }
+    .li.sub { margin-left: 1.6rem; }
     .two { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; } @media (max-width: 600px) { .two { grid-template-columns: 1fr; } }
     .scroll-m { display: block; } @media (max-width: 767px) { .scroll-m { overflow-x: auto; margin: 0 -1rem; padding: 0 1rem; scrollbar-width: none; } }
     .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; } .theme { display: flex; flex-direction: column; gap: .5rem; padding: .5rem; border-radius: 18px; border: 2px solid var(--border); align-items: stretch; transition: border-color 150ms; } .theme.on { border-color: var(--accent); }
@@ -207,6 +221,32 @@ export class SettingsPage {
   protected pw0 = signal(''); protected pw1 = signal(''); protected pw2 = signal(''); protected pwTried = signal(false);
 
   protected catKind = signal('expense');
+  protected folded = signal<Set<string>>(new Set());
+  toggleFold(id: string) { this.folded.update(s => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; }); }
+  /** Pointer-based drag & drop (mouse and touch) inside one sibling group. */
+  protected drag = signal<{ id: string; scope: string } | null>(null);
+  protected drop = signal<{ id: string; after: boolean } | null>(null);
+  dragStart(e: PointerEvent, c: Category) {
+    if (e.button > 0) return; e.preventDefault(); e.stopPropagation(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    this.drag.set({ id: c.id, scope: c.parentId ?? 'top' }); this.drop.set(null);
+  }
+  dragMove(e: PointerEvent) {
+    const d = this.drag(); if (!d) return;
+    if (e.clientY < 90) window.scrollBy(0, -14); else if (e.clientY > innerHeight - 90) window.scrollBy(0, 14);
+    const els = [...document.querySelectorAll<HTMLElement>(`[data-scope="${d.scope}"]`)]; if (!els.length) return;
+    let hit: { id: string; after: boolean } | null = null;
+    for (const el of els) { const r = el.getBoundingClientRect(); if (e.clientY >= r.top && e.clientY <= r.bottom) { hit = { id: el.dataset['id']!, after: e.clientY > (r.top + r.bottom) / 2 }; break; } }
+    if (!hit) { const first = els[0].getBoundingClientRect(), last = els[els.length - 1].getBoundingClientRect(); hit = e.clientY < first.top ? { id: els[0].dataset['id']!, after: false } : e.clientY > last.bottom ? { id: els[els.length - 1].dataset['id']!, after: true } : null; }
+    this.drop.set(hit && hit.id === d.id ? null : hit);
+  }
+  dragEnd(e: PointerEvent) {
+    const d = this.drag(), t = this.drop(); this.dragCancel();
+    if (!d || !t) return;
+    const kind = this.store.cat(d.id)?.kind;
+    const ids = this.store.categories().filter(x => x.id !== d.id && (x.parentId ?? 'top') === d.scope && x.kind === kind).map(x => x.id);
+    const at = ids.indexOf(t.id); if (at < 0) return; this.store.placeCategory(d.id, at + (t.after ? 1 : 0));
+  }
+  dragCancel() { this.drag.set(null); this.drop.set(null); }
   protected topCats = computed(() => this.store.categories().filter(c => c.kind === this.catKind() && !c.parentId));
   protected cf = signal<CatForm | null>(null); protected catTried = signal(false);
   protected del = signal<{ cat: Category; n: number; to: string } | null>(null);

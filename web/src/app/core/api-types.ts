@@ -9,7 +9,7 @@ export interface AuthResponse { accessToken: string; expiresAt: string; refreshT
 
 export interface AccountDto { id: string; name: string; type: Account['type']; initialBalance: number; balance: number; currency: string; icon: string; color: string; description: string; createdAt: string; status: 'active' | 'archived'; }
 export interface AdjustmentDto { id: string; accountId: string; delta: number; before: number; after: number; note: string; date: string; createdAt: string; }
-export interface CategoryDto { id: string; name: string; kind: 'expense' | 'income'; icon: string; color: string; parentId?: string | null; hidden: boolean; isDefault: boolean; }
+export interface CategoryDto { id: string; name: string; kind: 'expense' | 'income'; icon: string; color: string; parentId?: string | null; hidden: boolean; isDefault: boolean; sortOrder: number; }
 export interface AttachmentDto { id: string; fileName: string; contentType: string; size: number; }
 export interface TxnDto {
   id: string; type: Txn['type']; amount: number; categoryId?: string | null; accountId: string; toAccountId?: string | null; date: string; time: string; note: string; merchant: string;
@@ -57,7 +57,7 @@ export const accountFrom = (d: AccountDto): Account => ({
   createdAt: d.createdAt.slice(0, 10), status: d.status,
 });
 export const adjustmentFrom = (d: AdjustmentDto): Adjustment => ({ id: d.id, accountId: d.accountId, delta: d.delta, before: d.before, after: d.after, note: d.note, date: d.date });
-export const categoryFrom = (d: CategoryDto): Category => ({ id: d.id, name: d.name, kind: d.kind, icon: d.icon, color: d.color, parentId: n(d.parentId), hidden: d.hidden, isDefault: d.isDefault });
+export const categoryFrom = (d: CategoryDto): Category => ({ id: d.id, name: d.name, kind: d.kind, icon: d.icon, color: d.color, parentId: n(d.parentId), hidden: d.hidden, isDefault: d.isDefault, sortOrder: d.sortOrder });
 export const txnFrom = (d: TxnDto): Txn => ({
   id: d.id, type: d.type, amount: d.amount, categoryId: n(d.categoryId), accountId: d.accountId, toAccountId: n(d.toAccountId), date: d.date, time: d.time.slice(0, 5),
   note: d.note, merchant: d.merchant, tags: d.tags, attachment: d.attachments[0]?.fileName, attachments: d.attachments, location: n(d.location),

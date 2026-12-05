@@ -549,6 +549,18 @@ export class Store {
     });
     if (c) this.syncCatBudget(id, c.name, c.icon, c.color, budget);
   }
+  /** Moves a category one step up (-1) or down (+1) among its siblings. */
+  moveCategory(id: string, dir: -1 | 1) { const i = this.siblingsOf(id).findIndex(x => x.id === id); if (i >= 0) this.placeCategory(id, i + dir); }
+  private siblingsOf(id: string) { const c = this.cat(id); return c ? this.categories().filter(x => x.kind === c.kind && (x.parentId ?? '') === (c.parentId ?? '')) : []; }
+  /** Puts a category at `index` among its siblings (same kind and parent) and saves the new order. */
+  placeCategory(id: string, index: number) {
+    const sib = this.siblingsOf(id); const from = sib.findIndex(x => x.id === id); const to = Math.max(0, Math.min(sib.length - 1, index));
+    if (from < 0 || from === to) return;
+    const [m] = sib.splice(from, 1); sib.splice(to, 0, m);
+    const order = new Map(sib.map((x, i) => [x.id, i + 1]));
+    this.categories.update(x => x.map(y => (order.has(y.id) ? { ...y, sortOrder: order.get(y.id) } : y)).sort((a, b) => (a.sortOrder ?? 1e9) - (b.sortOrder ?? 1e9)));
+    void this.job(async () => { await this.api.put('/categories/reorder', { ids: sib.map(x => this.real(x.id)) }); });
+  }
   /** A category's own budget is a `category`-kind budget that targets only that category. */
   private catBudgetOf = (id: string) => this.budgets().find(b => b.kind === 'category' && b.categoryIds.length === 1 && b.categoryIds[0] === id);
   private syncCatBudget(id: string, name: string, icon: string, color: string, amount?: number) {

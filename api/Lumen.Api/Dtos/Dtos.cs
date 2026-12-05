@@ -22,7 +22,8 @@ public record AdjustmentDto(Guid Id, Guid AccountId, decimal Delta, decimal Befo
 
 // ───────── categories ─────────
 public record CategoryInput([Required, MaxLength(80)] string Name, CategoryKind Kind, string? Icon, string? Color, Guid? ParentId, bool Hidden = false);
-public record CategoryDto(Guid Id, string Name, CategoryKind Kind, string Icon, string Color, Guid? ParentId, bool Hidden, bool IsDefault);
+public record CategoryDto(Guid Id, string Name, CategoryKind Kind, string Icon, string Color, Guid? ParentId, bool Hidden, bool IsDefault, int SortOrder);
+public record CategoryReorderInput([Required, MinLength(1)] List<Guid> Ids);
 
 // ───────── transactions ─────────
 public record TxnInput(TxnType Type, decimal Amount, Guid? CategoryId, Guid AccountId, Guid? ToAccountId, DateOnly Date, TimeOnly? Time, [MaxLength(500)] string? Note, [MaxLength(200)] string? Merchant, [MaxLength(200)] string? Location, List<string>? Tags);

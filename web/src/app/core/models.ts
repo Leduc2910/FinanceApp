@@ -12,7 +12,7 @@ export interface Adjustment { id: string; accountId: string; delta: number; befo
 
 export interface Category {
   id: string; name: string; kind: 'expense' | 'income'; icon: string; color: string;
-  parentId?: string; hidden?: boolean; isDefault?: boolean;
+  parentId?: string; hidden?: boolean; isDefault?: boolean; sortOrder?: number;
 }
 
 export interface Txn {
