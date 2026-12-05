@@ -49,9 +49,9 @@ export class TxnItem {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Sheet, MoneyInput, Seg, Icon, Ico],
   template: `
-  <app-sheet [title]="editing() ? 'Sửa giao dịch' : 'Thêm giao dịch'" (closed)="ui.closeTxn()">
+  <app-sheet [title]="editing() ? 'Sửa giao dịch' : rec ? 'Xác nhận giao dịch định kỳ' : 'Thêm giao dịch'" (closed)="ui.closeTxn()">
     <form class="col" (submit)="$event.preventDefault(); save(false)" novalidate>
-      <app-seg [options]="types" [(value)]="type" [tone]="type()" (valueChange)="onType()" />
+      <app-seg [options]="rec ? types.slice(0, 2) : types" [(value)]="type" [tone]="type()" (valueChange)="onType()" />
 
       <div class="amount">
         <app-money-input [big]="true" [keypad]="true" [(value)]="amount" [invalid]="submitted() && !(amount() > 0)" />
@@ -149,8 +149,8 @@ export class TxnItem {
     </form>
     <div foot class="sheet-foot">
       @if (editing()) { <button class="btn danger" type="button" (click)="remove()"><app-icon name="trash" [size]="16" />Xóa</button><span class="grow"></span> }
-      @if (!editing()) { <button class="btn" type="button" (click)="save(true)">Lưu & thêm tiếp</button> }
-      <button class="btn primary" type="button" (click)="save(false)">{{ editing() ? 'Lưu thay đổi' : 'Lưu giao dịch' }}</button>
+      @if (!editing() && !rec) { <button class="btn" type="button" (click)="save(true)">Lưu & thêm tiếp</button> }
+      <button class="btn primary" type="button" (click)="save(false)">{{ editing() ? 'Lưu thay đổi' : rec ? 'Ghi nhận giao dịch' : 'Lưu giao dịch' }}</button>
     </div>
   </app-sheet>`,
   styles: [`
@@ -181,6 +181,8 @@ export class TxnEditor {
   readonly presets = [50_000, 100_000, 500_000, 1_000_000];
   readonly keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', '⌫'];
   private d = this.ui.txnEditor()!;
+  /** Set when confirming a recurring item: saving records that occurrence instead of adding a free transaction. */
+  protected rec = this.d._recurringId;
   protected readonly editing = signal(!!this.d._editing && !!this.d.id);
   protected type = signal<string>(this.d.type ?? 'expense');
   protected amount = signal<number>(this.d.amount ?? 0);
@@ -261,7 +263,7 @@ export class TxnEditor {
       if (this.picked()) this.store.attach(id, this.picked()!);
       this.ui.toast('Đã cập nhật giao dịch'); this.ui.closeTxn(); return;
     }
-    const created = this.store.addTxn(data); if (this.picked()) { this.store.attach(created.id, this.picked()!); this.picked.set(null); }
+    const created = (this.rec ? this.store.confirmRecurring(this.rec, { ...data, tags: data.tags }) : undefined) ?? this.store.addTxn(data); if (this.picked()) { this.store.attach(created.id, this.picked()!); this.picked.set(null); }
     this.ui.toast(`Đã lưu ${type === 'income' ? 'khoản thu' : type === 'expense' ? 'khoản chi' : 'chuyển khoản'} ${this.store.money(data.amount)}`);
     if (again) { this.amount.set(0); this.note.set(''); this.merchant.set(''); this.submitted.set(false); this.categoryId.set(undefined); this.catTouched = false; } else this.ui.closeTxn();
   }

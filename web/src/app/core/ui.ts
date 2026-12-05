@@ -3,7 +3,7 @@ import { Txn } from './models';
 
 export interface Toast { id: number; msg: string; kind: 'ok' | 'err' | 'info'; action?: { label: string; fn: () => void }; }
 export interface ConfirmReq { title: string; body: string; ok: string; danger?: boolean; resolve: (v: boolean) => void; }
-export type TxnDraft = Partial<Txn> & { _editing?: boolean };
+export type TxnDraft = Partial<Txn> & { _editing?: boolean; /** confirming this recurring item: saving records its occurrence */ _recurringId?: string };
 
 /** Cross-cutting UI state: toasts, confirm dialog, global overlays. */
 @Injectable({ providedIn: 'root' })

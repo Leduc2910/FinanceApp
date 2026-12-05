@@ -50,7 +50,7 @@ public record GoalDto(Guid Id, string Name, decimal Target, DateOnly Deadline, P
 // ───────── recurring ─────────
 public record RecurringInput([Required, MaxLength(80)] string Name, TxnType Type, decimal Amount, Guid? CategoryId, Guid AccountId, Frequency Frequency, [Range(1, 3650)] int Every, DateOnly StartDate, DateOnly? EndDate, [Range(0, 60)] int ReminderDays, bool AutoCreate, bool? Active);
 public record RecurringDto(Guid Id, string Name, TxnType Type, decimal Amount, Guid? CategoryId, Guid AccountId, Frequency Frequency, int Every, DateOnly StartDate, DateOnly? EndDate, DateOnly NextDate, int ReminderDays, bool AutoCreate, bool Active);
-public record ConfirmRecurringRequest(decimal? Amount);
+public record ConfirmRecurringRequest(decimal? Amount, TxnInput? Txn = null);
 
 // ───────── debts ─────────
 public record DebtInput([Required, MaxLength(80)] string Name, DebtKind Kind, [MaxLength(120)] string? Lender, decimal Principal, [Range(0, 100)] decimal InterestRate, DateOnly StartDate, decimal MonthlyPayment, [Range(1, 600)] int TermMonths);

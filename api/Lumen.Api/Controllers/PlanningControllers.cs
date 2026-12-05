@@ -190,12 +190,23 @@ public class RecurringController(AppDbContext db, Ledger ledger, ICurrentUser cu
     }
 
 
+    /// <summary>Records the due occurrence. With <c>Txn</c> the user-edited transaction is stored as is (linked to this recurring); otherwise one is built from the template.</summary>
     [HttpPost("{id:guid}/confirm")]
     public async Task<TxnDto> Confirm(Guid id, ConfirmRecurringRequest? body, CancellationToken ct)
     {
-        var r = await Find(id, ct); var amount = body?.Amount ?? r.Amount; if (amount <= 0) throw ApiException.Bad("Số tiền phải lớn hơn 0");
-        var t = new Transaction { Type = r.Type, Amount = amount, CategoryId = r.CategoryId, AccountId = r.AccountId, Date = r.NextDate <= Ledger.Today ? r.NextDate : Ledger.Today, Time = TimeOnly.FromDateTime(DateTime.UtcNow.AddHours(7)), Note = r.Name, RecurringId = r.Id };
-        Db.Transactions.Add(t); r.NextDate = Finance.Next(r.NextDate, r.Frequency, r.Every); Db.Audit("recurring", id, "confirm", r.Name); await Db.SaveChangesAsync(ct); return Ledger.ToDto(t);
+        var r = await Find(id, ct); Transaction t;
+        if (body?.Txn is { } i)
+        {
+            if (i.Type == TxnType.Transfer) throw ApiException.Bad("Giao dịch định kỳ không thể là chuyển khoản");
+            await L.ValidateAsync(i, ct); t = new Transaction(); await L.ApplyAsync(t, i, ct); t.RecurringId = r.Id;
+        }
+        else
+        {
+            var amount = body?.Amount ?? r.Amount; if (amount <= 0) throw ApiException.Bad("Số tiền phải lớn hơn 0");
+            t = new Transaction { Type = r.Type, Amount = amount, CategoryId = r.CategoryId, AccountId = r.AccountId, Date = r.NextDate <= Ledger.Today ? r.NextDate : Ledger.Today, Time = TimeOnly.FromDateTime(DateTime.UtcNow.AddHours(7)), Note = r.Name, RecurringId = r.Id };
+        }
+        Db.Transactions.Add(t); r.NextDate = Finance.Next(r.NextDate, r.Frequency, r.Every); Db.Audit("recurring", id, "confirm", r.Name); await Db.SaveChangesAsync(ct);
+        return Ledger.ToDto(await L.TxnQuery().FirstAsync(x => x.Id == t.Id, ct));
     }
     [HttpPost("{id:guid}/skip")] public async Task<RecurringDto> Skip(Guid id, CancellationToken ct) { var r = await Find(id, ct); r.NextDate = Finance.Next(r.NextDate, r.Frequency, r.Every); await Db.SaveChangesAsync(ct); return Map(r); }
     [HttpPost("process")] public async Task<object> Process(CancellationToken ct) => new { created = await RecurringService.ProcessAsync(Db, ct) };

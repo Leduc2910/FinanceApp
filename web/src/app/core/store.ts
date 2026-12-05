@@ -664,17 +664,20 @@ export class Store {
       if (r.created > 0) { await this.reloadRecurring(); this.touch(); if (!quiet) this.ui.toast(`Đã tự tạo ${r.created} giao dịch định kỳ`); }
     }) as Promise<void>;
   }
-  confirmRecurring(id: string, amount?: number) {
-    const r = this.find(this.recurring(), id); if (!r) return;
+  /** Records the due occurrence; `data` is the user-edited transaction (from the editor), otherwise the template is used as is. */
+  confirmRecurring(id: string, data?: Omit<Txn, 'id' | 'createdAt' | 'updatedAt'>): Txn | undefined {
+    const r = this.find(this.recurring(), id); if (!r) return undefined;
     const now = new Date().toISOString();
-    const t: Txn = { type: r.type, amount: amount ?? r.amount, categoryId: r.categoryId, accountId: r.accountId, date: r.next <= this.today() ? r.next : this.today(), time: nowTime(), note: r.name, merchant: '', tags: [], recurringId: r.id, id: uid(), createdAt: now, updatedAt: now };
+    const t: Txn = data ? { ...data, recurringId: r.id, id: uid(), createdAt: now, updatedAt: now }
+      : { type: r.type, amount: r.amount, categoryId: r.categoryId, accountId: r.accountId, date: r.next <= this.today() ? r.next : this.today(), time: nowTime(), note: r.name, merchant: '', tags: [], recurringId: r.id, id: uid(), createdAt: now, updatedAt: now };
     this.remember([t]); this.effectOf(t, 1); this.pushRecent(t); this.emit({ kind: 'add', txn: t });
     this.recurring.update(x => x.map(y => (y.id === r.id ? { ...y, next: this.advance(y) } : y))); this.ui.toast(`Đã ghi nhận “${r.name}”`);
     void this.job(async () => {
-      const dto = await this.api.post<TxnDto>(`/recurring/${this.real(r.id)}/confirm`, { amount: amount ?? null });
+      const dto = await this.api.post<TxnDto>(`/recurring/${this.real(r.id)}/confirm`, data ? { amount: null, txn: this.txnBody(t) } : { amount: null });
       const real = txnFrom(dto); this.remember([real]); this.recent.update(x => x.map(y => (y.id === t.id ? real : y))); this.emit({ kind: 'update', txn: real, oldId: t.id });
-      await this.reloadRecurring(); this.touch();
+      await this.reloadRecurring(); void this.refreshNotices(); this.touch();
     });
+    return t;
   }
   skipRecurring(id: string) {
     this.recurring.update(x => x.map(y => (y.id === id ? { ...y, next: this.advance(y) } : y))); this.ui.toast('Đã bỏ qua kỳ này');

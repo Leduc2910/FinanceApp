@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Frequency, Recurring } from '../core/models';
 import { Store } from '../core/store';
 import { Ui } from '../core/ui';
@@ -30,7 +31,7 @@ type Form = Omit<Recurring, 'id' | 'next' | 'active'> & { id?: string };
               <div class="main"><div class="t">{{ r.name }}</div><div class="s">{{ store.friendly(r.next) }} · {{ store.acc(r.accountId)?.name }}</div></div>
               <div class="amt num" [class.pos]="r.type === 'income'">{{ r.type === 'income' ? '+' : '−' }}{{ store.money(r.amount) }}</div>
               <button class="btn sm" (click)="store.skipRecurring(r.id)">Bỏ qua</button>
-              <button class="btn primary sm" (click)="store.confirmRecurring(r.id)"><app-icon name="check" [size]="14" />Xác nhận</button>
+              <button class="btn primary sm" (click)="openConfirm(r)"><app-icon name="check" [size]="14" />Xác nhận</button>
             </div>
           }
         </div>
@@ -86,7 +87,13 @@ type Form = Omit<Recurring, 'id' | 'next' | 'active'> & { id?: string };
   styles: [`.attn .li { flex-wrap: wrap; row-gap: .5rem; } .attn .li .main { flex: 1 1 130px; } .attn { border-color: color-mix(in srgb, var(--warning) 45%, var(--border)); background: color-mix(in srgb, var(--warning-soft) 45%, var(--card)); } .two { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; } @media (max-width: 480px) { .two { grid-template-columns: 1fr; } .li .btn { padding: 0 .6rem; } }`],
 })
 export class RecurringPage {
-  protected store = inject(Store); protected ui = inject(Ui);
+  protected store = inject(Store); protected ui = inject(Ui); private route = inject(ActivatedRoute); private router = inject(Router);
+  /** Opened from a reminder (?confirm=<id>): wait for the list to load, open the sheet, then drop the param. */
+  private wanted = signal<string | null>(this.route.snapshot.queryParamMap.get('confirm'));
+  private openWanted = effect(() => {
+    const id = this.wanted(); const r = id ? this.store.recurring().find(x => x.id === id) : undefined;
+    if (!r) return; untracked(() => { this.openConfirm(r); this.wanted.set(null); void this.router.navigate([], { queryParams: { confirm: null }, queryParamsHandling: 'merge', replaceUrl: true }); });
+  });
   protected F = FREQ; protected freqs = Object.keys(FREQ) as Frequency[];
   protected types = [{ v: 'expense', l: 'Chi tiêu' }, { v: 'income', l: 'Thu nhập' }];
   protected filters = [{ v: 'all', l: 'Tất cả' }, { v: 'expense', l: 'Chi' }, { v: 'income', l: 'Thu' }];
@@ -105,6 +112,10 @@ export class RecurringPage {
     this.submitted.set(false);
     this.form.set(r ? { id: r.id, name: r.name, type: r.type, amount: r.amount, categoryId: r.categoryId, accountId: r.accountId, frequency: r.frequency, every: r.every, start: r.next, end: r.end, reminderDays: r.reminderDays, auto: r.auto }
       : { name: '', type: 'expense', amount: 0, categoryId: undefined, accountId: this.store.activeAccounts()[0]?.id ?? '', frequency: 'monthly', every: 30, start: todayStr(), reminderDays: 2, auto: false });
+  }
+  /** Opens the transaction editor pre-filled from the recurring item; saving records the occurrence. */
+  openConfirm(r: Recurring) {
+    this.ui.openTxn({ type: r.type, amount: r.amount, categoryId: r.categoryId, accountId: r.accountId, date: r.next <= this.store.today() ? r.next : this.store.today(), note: r.name, _recurringId: r.id });
   }
   patch(p: Partial<Form>) { this.form.update(f => (f ? { ...f, ...p } : f)); }
   save() {
